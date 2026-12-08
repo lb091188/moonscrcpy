@@ -16,12 +16,14 @@ Ubuntu / Debian：
 sudo apt install build-essential libavcodec-dev libswscale-dev libavutil-dev adb
 ```
 
-只装 Android SDK 的情况，把 `platform-tools` 加进 `PATH` 即可：
+程序查找 adb 的顺序：
 
-```bash
-export PATH="$HOME/soft/android-sdk/platform-tools:$PATH"
-adb version
-```
+1. 内置包 `assets/adb/<platform>/adb`（Windows 为 `adb.exe`）
+2. 内置整包 `assets/adb/platform-tools/adb`
+3. 内置单文件 `assets/adb/adb`
+4. 系统 `PATH` 里的 `adb`
+
+发行包按平台只放一份 Google platform-tools 的 adb 二进制即可；开发机也可以先用 `PATH` 里的 adb。`<platform>` 取值 `linux` / `macos` / `windows`。
 
 MoonBit 依赖（`native-gui@0.3.4`、`yoga-mbt@0.1.2`）在 mooncakes 上，首次构建会自动拉取；也可手动 `moon install`。
 
@@ -61,7 +63,15 @@ moon run .
 - 点某台设备的「连接」打开独立投屏窗口；同一设备重复点击只会前置已有窗口
 - 设置按设备保存到 `~/.config/MoonScrcpy/devices/<序列号>.json`，下次连接生效
 
-## 平台限制
+## 原生后端（C stub）
 
-`stub/mirror.c` 目前按 Linux/POSIX 实现（socket 收流 + libavcodec 解码 + pthread）。
-macOS 需改用对应 FFmpeg 库路径；Windows 需另行实现 Winsock 收流与 DLL 链接。
+视频解码依赖 FFmpeg（H.264/H.265/AV1），必须经过 C ABI，这一层无法用纯 MoonBit 替代；
+当前 `stub/mirror.c` 是 Linux/POSIX 实现（socket 收流 + libavcodec + pthread）。
+
+跨平台计划是把 C 层做成「一份协议/解码逻辑 + 平台适配」：
+
+- socket：POSIX `sys/socket.h` / Windows `winsock2.h` 抽成 `net_*`
+- 线程：pthread / Win32 thread
+- FFmpeg：Linux/macOS 链接 dev 库；Windows 使用 vendored import lib + dll
+
+macOS / Windows 目前尚未实现，Linux 可直接构建运行。
