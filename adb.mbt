@@ -35,34 +35,6 @@ pub fn adb_devices() -> Array[String] {
 }
 
 ///|
-/// 可执行文件路径（Linux /proc/self/exe）。
-#borrow(out)
-extern "c" fn ms_exe_path(out : Bytes, cap : Int32) -> Int32 = "ms_exe_path"
-
-#borrow(out)
-extern "c" fn ms_cwd(out : Bytes, cap : Int32) -> Int32 = "ms_cwd"
-
-///|
-fn exe_path() -> String? {
-  let buf = Bytes::make(4096, b'\x00')
-  let n = ms_exe_path(buf, buf.length())
-  if n > 0 {
-    Some(@utf8.decode_lossy(buf[0:n]))
-  } else {
-    None
-  }
-}
-
-fn cwd_path() -> String? {
-  let buf = Bytes::make(4096, b'\x00')
-  let n = ms_cwd(buf, buf.length())
-  if n > 0 {
-    Some(@utf8.decode_lossy(buf[0:n]))
-  } else {
-    None
-  }
-}
-
 fn is_abs(p : String) -> Bool {
   p.length() > 0 && p[0:1] == "/"
 }
@@ -79,29 +51,28 @@ fn dir_of(path : String) -> String {
 }
 
 ///|
-/// 服务端 jar 的本地路径：先按可执行文件目录逐级上溯找 assets/（`moon run`
-/// 的 cwd 不在工程根），再退当前目录与 QtScrcpy 安装位置。
+/// 服务端 jar 的本地路径：按可执行文件目录逐级上溯找 assets/（`moon run`
+/// 的 cwd 不在工程根），再退当前目录。
 pub fn server_jar_path() -> String? {
   let cands : Array[String] = ["assets/scrcpy-server"]
-  match exe_path() {
-    Some(p) => {
-      let mut dir = dir_of(p)
-      for i = 0; i < 7; i = i + 1 {
-        cands.push(dir + "/assets/scrcpy-server")
-        dir = dir_of(dir)
-      }
+  let dir0 = @sys.exe_dir()
+  if dir0 != "" {
+    let mut dir = dir0
+    for i = 0; i < 7; i = i + 1 {
+      cands.push(dir + "/assets/scrcpy-server")
+      dir = dir_of(dir)
     }
-    None => ()
   }
   for p in cands {
-    if @sys.sys_read_bytes_file(p) != None {
+    if @sys.sys_path_exists(p) {
       if is_abs(p) {
         return Some(p)
       }
-      match cwd_path() {
-        Some(cwd) => return Some(cwd + "/" + p)
-        None => return Some(p)
+      let cwd = @sys.current_dir()
+      if cwd != "" {
+        return Some(cwd + "/" + p)
       }
+      return Some(p)
     }
   }
   None
@@ -125,19 +96,17 @@ pub fn adb_bin() -> String {
     ["adb"]
   }
   let cands : Array[String] = []
-  match exe_path() {
-    Some(p) => {
-      let mut dir = dir_of(p)
-      for i = 0; i < 7; i = i + 1 {
-        for n in names {
-          cands.push(dir + "/assets/adb/" + plat + "/" + n)
-          cands.push(dir + "/assets/adb/platform-tools/" + n)
-          cands.push(dir + "/assets/adb/" + n)
-        }
-        dir = dir_of(dir)
+  let dir0 = @sys.exe_dir()
+  if dir0 != "" {
+    let mut dir = dir0
+    for i = 0; i < 7; i = i + 1 {
+      for n in names {
+        cands.push(dir + "/assets/adb/" + plat + "/" + n)
+        cands.push(dir + "/assets/adb/platform-tools/" + n)
+        cands.push(dir + "/assets/adb/" + n)
       }
+      dir = dir_of(dir)
     }
-    None => ()
   }
   let mut chosen = "adb"
   let mut found = false

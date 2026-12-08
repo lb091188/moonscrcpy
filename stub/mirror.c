@@ -445,26 +445,3 @@ void ms_stop(MsSession *s) {
     free(s);
 }
 
-// 可执行文件绝对路径（/proc/self/exe 的 readlink 目标），给资源定位用。
-int32_t ms_exe_path(uint8_t *out, int32_t cap) {
-    if (out == NULL || cap <= 1) {
-        return 0;
-    }
-    ssize_t n = readlink("/proc/self/exe", (char *)out, (size_t)(cap - 1));
-    if (n <= 0) {
-        return 0;
-    }
-    out[n] = 0;
-    return (int32_t)n;
-}
-
-// 当前工作目录（给相对资源路径补绝对前缀：pr_run 的子进程 cwd 是 "/"）。
-int32_t ms_cwd(uint8_t *out, int32_t cap) {
-    if (out == NULL || cap <= 1) {
-        return 0;
-    }
-    if (getcwd((char *)out, (size_t)cap) == NULL) {
-        return 0;
-    }
-    return (int32_t)strlen((char *)out);
-}
