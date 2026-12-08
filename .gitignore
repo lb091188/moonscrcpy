@@ -1,0 +1,11 @@
+# MoonBit 构建产物
+_build/
+target/
+*.generated.mbti
+
+# mooncakes 依赖缓存
+.mooncakes/
+
+# 平台杂项
+.DS_Store
+*.log
