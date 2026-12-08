@@ -11,7 +11,7 @@ pub(all) struct AdbOut {
 
 ///|
 fn run(args : Array[String], timeout_ms~ : Int32 = 8000) -> AdbOut {
-  match @sys.pr_run("adb", args, timeout_ms~) {
+  match @sys.pr_run(adb_bin(), args, timeout_ms~) {
     Ok(o) => { ok: o.exit_code == 0, out: o.stdout.trim().to_owned() }
     Err(e) => { ok: false, out: e.to_string() }
   }
@@ -93,8 +93,6 @@ pub fn server_jar_path() -> String? {
     }
     None => ()
   }
-  cands.push("/home/lkyh/ownCode/moonscrcpy/assets/scrcpy-server")
-  cands.push("/home/lkyh/soft/QtScrcpy/usr/lib/qtscrcpy/scrcpy-server")
   for p in cands {
     if @sys.sys_read_bytes_file(p) != None {
       if is_abs(p) {
@@ -107,6 +105,50 @@ pub fn server_jar_path() -> String? {
     }
   }
   None
+}
+
+///|
+/// adb 可执行文件：优先内置包（assets/adb/...），找不到回退 PATH 里的 adb。
+/// 发行包按平台放入 `assets/adb/<platform>/adb(.exe)` 或整包
+/// `assets/adb/platform-tools/`。
+let g_adb_bin : Ref[String] = Ref("")
+
+///|
+pub fn adb_bin() -> String {
+  if g_adb_bin.val != "" {
+    return g_adb_bin.val
+  }
+  let plat = @sys.sys_platform()
+  let names : Array[String] = if plat == "windows" {
+    ["adb.exe", "adb"]
+  } else {
+    ["adb"]
+  }
+  let cands : Array[String] = []
+  match exe_path() {
+    Some(p) => {
+      let mut dir = dir_of(p)
+      for i = 0; i < 7; i = i + 1 {
+        for n in names {
+          cands.push(dir + "/assets/adb/" + plat + "/" + n)
+          cands.push(dir + "/assets/adb/platform-tools/" + n)
+          cands.push(dir + "/assets/adb/" + n)
+        }
+        dir = dir_of(dir)
+      }
+    }
+    None => ()
+  }
+  let mut chosen = "adb"
+  let mut found = false
+  for p in cands {
+    if !found && @sys.sys_path_exists(p) {
+      chosen = p
+      found = true
+    }
+  }
+  g_adb_bin.val = chosen
+  chosen
 }
 
 ///|
