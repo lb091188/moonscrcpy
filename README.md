@@ -5,10 +5,10 @@
 
 ## 依赖
 
-- MoonBit 工具链（`moon`）
+- MoonBit 工具链（`moon`，内置实验性的 `core/async`）
 - `adb`（Android platform-tools）
-- FFmpeg 开发库：`libavcodec`、`libswscale`、`libavutil`
-- C 编译器与 pthread
+- FFmpeg 开发库：`libavcodec`、`libswscale`、`libavutil`（由 `ffmpeg-mbt` 链接）
+- C 编译器
 
 Ubuntu / Debian：
 
@@ -25,7 +25,7 @@ sudo apt install build-essential libavcodec-dev libswscale-dev libavutil-dev adb
 
 发行包按平台只放一份 Google platform-tools 的 adb 二进制即可；开发机也可以先用 `PATH` 里的 adb。`<platform>` 取值 `linux` / `macos` / `windows`。
 
-MoonBit 依赖（`native-gui@0.3.4`、`yoga-mbt@0.1.2`）在 mooncakes 上，首次构建会自动拉取；也可手动 `moon install`。
+MoonBit 依赖（`native-gui@0.3.4`、`yoga-mbt@0.1.2`、`ffmpeg-mbt@0.3.0`）在 mooncakes 上，首次构建会自动拉取；也可手动 `moon install`。
 
 ## scrcpy-server 准备
 
@@ -63,15 +63,15 @@ moon run .
 - 点某台设备的「连接」打开独立投屏窗口；同一设备重复点击只会前置已有窗口
 - 设置按设备保存到 `~/.config/MoonScrcpy/devices/<序列号>.json`，下次连接生效
 
-## 原生后端（C stub）
+## 原生后端
 
-视频解码依赖 FFmpeg（H.264/H.265/AV1），必须经过 C ABI，这一层无法用纯 MoonBit 替代；
-当前 `stub/mirror.c` 是 Linux/POSIX 实现（socket 收流 + libavcodec + pthread）。
+项目本身没有自写 C 代码：
 
-跨平台计划是把 C 层做成「一份协议/解码逻辑 + 平台适配」：
+- 收流/控制：`moonbitlang/core/async/socket`（原生 TCP），事件循环通过
+  `external_loop_integration` 与 native-gui 的 `step_no_wait` 对接
+- 解码：`ffmpeg-mbt` 的 `RawVideoDecoder`（H.264/H.265/AV1 裸流），三平台
+  FFmpeg 链接/运行库由该包的 prebuild 负责
+- adb 调用：`@sys.pr_run`
 
-- socket：POSIX `sys/socket.h` / Windows `winsock2.h` 抽成 `net_*`
-- 线程：pthread / Win32 thread
-- FFmpeg：Linux/macOS 链接 dev 库；Windows 使用 vendored import lib + dll
-
-macOS / Windows 目前尚未实现，Linux 可直接构建运行。
+Linux 已真机验证；macOS / Windows 依赖 `core/async` 与 `ffmpeg-mbt` 的平台实现，
+尚未在本项目做真机验证。
