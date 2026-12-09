@@ -11,4 +11,5 @@ license = "MIT"
 import {
   "NoahLiu/native-gui@0.3.4",
   "NoahLiu/yoga-mbt@0.1.2",
+  "NoahLiu/ffmpeg-mbt@0.3.0",
 }

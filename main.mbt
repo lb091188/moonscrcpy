@@ -1,6 +1,13 @@
 // MoonScrcpy 入口：主窗口（设备管理）+ 每台设备一扇投屏窗。
+//
+// 事件循环走 core/async 的 ExternalEventLoop：内核等待在专用线程，GUI 与
+// 所有 MoonBit 回调留在主线程（loop.mbt）。
 
 ///|
+/// 进程启动时挂外部事件循环，必须早于 async 运行时启动。
+fn init {
+  @async.set_external_event_loop(g_gui_loop)
+}
 
 ///|
 /// 刷新 adb 设备列表；选中设备失效时回落到第一台。
@@ -44,7 +51,7 @@ fn auto_refresh_tick(a : @widget.WindowHost) -> Unit {
 }
 
 ///|
-fn main {
+async fn main {
   // 单实例：第二个实例只唤起已有窗口后退出，避免两个进程抢同一设备的服务
   match @shell.instance_claim("lkyh.moonscrcpy") {
     Ok(@shell.Existing) => {
@@ -70,7 +77,15 @@ fn main {
   match mounted {
     None => println("MoonScrcpy: 没有窗口后端或没有显示服务")
     Some(a) => {
-      a.run()
+      g_gui_loop.host = Some(a)
+      @async.with_task_group(
+        group => {
+          g_group.val = Some(group)
+          // GUI 退出（poll 里 step_no_wait 返回 false）前一直挂起
+          g_gui_loop.done.wait()
+        },
+      )
+      g_group.val = None
       // 退出前收掉所有设备会话与服务
       for w in g_wins.val {
         match w.mirror {

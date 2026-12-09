@@ -35,3 +35,7 @@ pub let g_host : Ref[@widget.WindowHost?] = Ref(None)
 ///|
 /// 鼠标视角拖动的上一帧位置（画布本地坐标）。
 pub let g_view_pt : Ref[(Double, Double)?] = Ref(None)
+
+///|
+/// async 主任务组：每台设备的收流/控制任务都挂在它下面，GUI 退出时统一收口。
+pub let g_group : Ref[@async.TaskGroup?] = Ref(None)

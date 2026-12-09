@@ -1,6 +1,9 @@
 import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/string" @str,
+  "moonbitlang/core/async" @async,
+  "moonbitlang/core/async/socket" @socket,
+  "moonbitlang/core/async/external_loop_integration",
   "NoahLiu/yoga-mbt/src" @yoga,
   "NoahLiu/native-gui/base" @base,
   "NoahLiu/native-gui/widget" @widget,
@@ -10,18 +13,19 @@ import {
   "NoahLiu/native-gui/text" @text,
   "NoahLiu/native-gui/sys" @sys,
   "NoahLiu/native-gui/shell" @shell,
+  "NoahLiu/native-gui/win" @win,
+  "NoahLiu/ffmpeg-mbt/src" @ffmpeg,
 }
 
 pkgtype(kind: "executable")
 
 supported_targets = "native"
 
+// core/async 族当前标记 experimental，显式确认依赖
 options(
-  // stub/mirror.c：POSIX socket 收流线程 + libavcodec 解码（当前 Linux 口径）
-  "native-stub": [ "stub/mirror.c" ],
-  link: {
-    "native": {
-      "cc-link-flags": "-lavcodec -lswscale -lavutil -lpthread",
-    },
-  },
+  "allow-experimental-packages": [
+    "moonbitlang/core/async",
+    "moonbitlang/core/async/socket",
+    "moonbitlang/core/async/external_loop_integration",
+  ],
 )

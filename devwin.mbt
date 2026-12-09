@@ -7,11 +7,8 @@ pub(all) struct DevWin {
   port : Int32
   host : @widget.WindowHost
   mut mirror : Mirror?
-  frame : Ref[@render.Image?]
-  size : Ref[(Int32, Int32)]
   rect : Ref[(Double, Double, Double, Double)]
   status : @base.Store[String]
-  q : Ref[Array[Bytes]]
   mut dead : Bool
 }
 
@@ -85,6 +82,13 @@ pub fn connect_device(serial : String) -> Unit {
     Some(h) => h
     None => return
   }
+  let group = match g_group.val {
+    Some(g) => g
+    None => {
+      g_status.set("async 事件循环未就绪")
+      return
+    }
+  }
   let port = alloc_port()
   let settings = load_settings(serial)
   g_status.set("正在启动 \{serial} 的服务…")
@@ -104,69 +108,51 @@ pub fn connect_device(serial : String) -> Unit {
         port,
         host: h,
         mirror: None,
-        frame: Ref(None),
-        size: Ref((0, 0)),
         rect: Ref((0.0, 0.0, 0.0, 0.0)),
         status: @base.Store::new("正在连接…"),
-        q: Ref([]),
         dead: false,
       }
+      let m = Mirror::new(
+        serial,
+        port,
+        settings.max_size,
+        settings.video_codec,
+        w.status,
+        fn() { @widget.invalidate() },
+        fn() { finish_win(w) },
+      )
+      w.mirror = Some(m)
       g_wins.val.push(w)
       h.mount([device_view(w)])
       h.on_close(fn() { finish_win(w) })
-      w.mirror = Some(Mirror::start(serial, port, settings.max_size))
-      let _ = h.timer(16, fn() { poll_win(w) })
+      m.start(group)
       g_status.set("已打开 \{serial}")
     }
   }
 }
 
-///|
-/// 设备窗每 16ms：取帧、发队列、处理断线。
-fn poll_win(w : DevWin) -> Unit {
-  if w.dead {
-    return
-  }
+// ---------- 设备窗界面 ----------
+
+fn win_size(w : DevWin) -> (Int32, Int32) {
   match w.mirror {
-    Some(m) => {
-      let st = m.state()
-      if st == 1 {
-        if w.status.get() != "\{m.device()} 投屏中" {
-          w.status.set("\{m.device()} 投屏中")
-        }
-        match m.frame() {
-          Some((bgra, lw, lh)) => {
-            w.frame.val = Some(@render.Image::from_bitmap(bgra_to_bitmap(bgra, lw, lh)))
-            w.size.val = (lw, lh)
-            @widget.invalidate()
-          }
-          None => ()
-        }
-        let q = w.q.val
-        if q.length() > 0 {
-          w.q.val = []
-          for msg in q {
-            m.send(msg)
-          }
-        }
-      } else if st == -1 {
-        w.status.set("投屏出错：\{m.error()}")
-        finish_win(w)
-        return
-      } else if st == 2 {
-        w.status.set("连接已断开")
-        finish_win(w)
-        return
-      } else {
-        ()
-      }
-    }
-    None => ()
+    Some(m) => m.size.val
+    None => (0, 0)
   }
-  let _ = w.host.timer(16, fn() { poll_win(w) })
 }
 
-// ---------- 设备窗界面 ----------
+fn win_frame(w : DevWin) -> @render.Image? {
+  match w.mirror {
+    Some(m) => m.frame.val
+    None => None
+  }
+}
+
+fn win_send(w : DevWin, msg : Bytes) -> Unit {
+  match w.mirror {
+    Some(m) => m.send(msg)
+    None => ()
+  }
+}
 
 fn w_canvas_to_video(
   w : DevWin,
@@ -174,7 +160,7 @@ fn w_canvas_to_video(
   y : Double,
 ) -> (Int32, Int32)? {
   let (ox, oy, dw, dh) = w.rect.val
-  let (vw, vh) = w.size.val
+  let (vw, vh) = win_size(w)
   if dw <= 0.0 || dh <= 0.0 || vw <= 0 || vh <= 0 {
     return None
   }
@@ -192,15 +178,13 @@ fn push_touch_event(
   x : Int32,
   y : Int32,
 ) -> Unit {
-  let (vw, vh) = w.size.val
+  let (vw, vh) = win_size(w)
   let (pressure, buttons) = match action {
     Down => (1.0, 1)
     Move => (1.0, 1)
     Up => (0.0, 0)
   }
-  w.q.val.push(
-    msg_touch(action, pointer_generic_finger, x, y, vw, vh, pressure, buttons),
-  )
+  win_send(w, msg_touch(action, pointer_generic_finger, x, y, vw, vh, pressure, buttons))
 }
 
 fn device_canvas(w : DevWin) -> @widget.Node {
@@ -215,7 +199,7 @@ fn device_canvas(w : DevWin) -> @widget.Node {
     ) -> Unit {
       p.set_fill_color("#16181C")
       p.fill_rect(0.0, 0.0, r.w, r.h)
-      match w.frame.val {
+      match win_frame(w) {
         Some(img) => {
           let iw = img.get_width()
           let ih = img.get_height()
@@ -259,12 +243,16 @@ fn device_canvas(w : DevWin) -> @widget.Node {
         let _ = editor_pointer(w.rect.val, ev)
         return true
       }
+      let size = win_size(w)
       if g_map_on.val && g_map.val.has_mouse {
         match ev.kind {
           @widget.PointerKind::Down =>
             if ev.button == 3 {
               g_view_pt.val = Some((ev.x, ev.y))
-              view_drag_start(w.q, w.size.val)
+              match w.mirror {
+                Some(m) => view_drag_start(m.q, size)
+                None => ()
+              }
               return true
             }
           @widget.PointerKind::Move =>
@@ -272,12 +260,16 @@ fn device_canvas(w : DevWin) -> @widget.Node {
               Some((lx, ly)) => {
                 let (_, _, dw, dh) = w.rect.val
                 if dw > 0.0 && dh > 0.0 {
-                  view_drag_move(
-                    w.q,
-                    w.size.val,
-                    (ev.x - lx) / dw,
-                    (ev.y - ly) / dh,
-                  )
+                  match w.mirror {
+                    Some(m) =>
+                      view_drag_move(
+                        m.q,
+                        size,
+                        (ev.x - lx) / dw,
+                        (ev.y - ly) / dh,
+                      )
+                    None => ()
+                  }
                 }
                 g_view_pt.val = Some((ev.x, ev.y))
                 return true
@@ -287,7 +279,10 @@ fn device_canvas(w : DevWin) -> @widget.Node {
           _ =>
             match g_view_pt.val {
               Some(_) => {
-                view_drag_end(w.q, w.size.val)
+                match w.mirror {
+                  Some(m) => view_drag_end(m.q, size)
+                  None => ()
+                }
                 g_view_pt.val = None
                 return true
               }
@@ -326,12 +321,17 @@ fn device_canvas(w : DevWin) -> @widget.Node {
       if g_edit.val || !ev.press {
         return false
       }
-      if map_key_event(w.q, w.size.val, ev) {
-        return true
+      let size = win_size(w)
+      match w.mirror {
+        Some(m) =>
+          if map_key_event(m.q, size, ev) {
+            return true
+          }
+        None => ()
       }
       let code = map_keysym_to_android(ev.keysym)
       if code > 0 {
-        w.q.val.push(msg_key(true, code, 0))
+        win_send(w, msg_key(true, code, 0))
         true
       } else {
         false
@@ -341,12 +341,17 @@ fn device_canvas(w : DevWin) -> @widget.Node {
       if g_edit.val {
         return false
       }
-      if map_key_event(w.q, w.size.val, ev) {
-        return true
+      let size = win_size(w)
+      match w.mirror {
+        Some(m) =>
+          if map_key_event(m.q, size, ev) {
+            return true
+          }
+        None => ()
       }
       let code = map_keysym_to_android(ev.keysym)
       if code > 0 {
-        w.q.val.push(msg_key(false, code, 0))
+        win_send(w, msg_key(false, code, 0))
         true
       } else {
         false
