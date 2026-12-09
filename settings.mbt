@@ -339,8 +339,40 @@ fn settings_form(serial : String) -> @widget.Node {
       setting_row("保持唤醒", switch_with_text(g_set_stay_awake)),
       setting_row("熄屏投屏", switch_with_text(g_set_turn_off)),
       setting_row("先开机", switch_with_text(g_set_power_on)),
+      @ui.divider(),
+      @ui.text("键鼠映射", font_size=14.0, weight=@text.Bold),
+      setting_row("显示覆盖层", switch_with_text(g_overlay)),
+      @ui.row(
+        [
+          @ui.button("打开映射编辑器", variant=@ui.Soft, on_click=fn() {
+            open_editor_for_selected()
+          }),
+        ],
+        column_gap=6.0,
+      ),
+      @ui.row(
+        [
+          @ui.button("导入映射", variant=@ui.Soft, on_click=fn() { import_keymap() }),
+          @ui.button("导出映射", variant=@ui.Text, on_click=fn() { export_keymap() }),
+          @ui.button("添加节点", variant=@ui.Text, on_click=fn() {
+            add_node()
+            @widget.invalidate()
+          }),
+          @ui.button("删除选中", variant=@ui.Danger, on_click=fn() {
+            delete_selected()
+            @widget.invalidate()
+          }),
+        ],
+        column_gap=6.0,
+      ),
       @ui.text(
         "0 = 原始分辨率；修改立即保存到 ~/.config/MoonScrcpy，下次连接生效",
+        font_size=12.0,
+        color="#8A93A6",
+        wrap=true,
+      ),
+      @ui.text(
+        "映射覆盖层在设备窗画面之上显示；编辑时拖动节点与锚点，属性在上方修改",
         font_size=12.0,
         color="#8A93A6",
         wrap=true,

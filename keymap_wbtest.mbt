@@ -21,13 +21,13 @@ test "keymap：解析三类型与鼠标视角" {
       return
     }
   }
-  assert_eq(m.switch_key, "Key_Tab")
+  assert_eq(keybind_text(m.switch_key), "Tab")
   assert_true(m.has_mouse)
   assert_eq(m.nodes.length(), 3)
-  assert_eq(m.nodes[0].key, "LeftButton")
+  assert_eq(keybind_text(m.nodes[0].key), "鼠标左键")
   assert_eq(m.nodes[1].ktype.name(), "KMT_DRAG")
   assert_true((m.nodes[1].start_y - 0.7).abs() < 0.0001)
-  assert_eq(m.nodes[2].up_key, "Key_W")
+  assert_eq(keybind_text(m.nodes[2].up_key), "W")
   assert_true((m.nodes[2].off_l - 0.08).abs() < 0.0001)
 }
 
@@ -47,7 +47,7 @@ test "keymap：序列化再解析一致" {
   }
   assert_eq(back.nodes.length(), 3)
   assert_eq(back.nodes[2].ktype.name(), "KMT_STEER_WHEEL")
-  assert_eq(back.nodes[2].down_key, "Key_S")
-  assert_eq(back.switch_key, "Key_Tab")
+  assert_eq(keybind_text(back.nodes[2].down_key), "S")
+  assert_eq(keybind_text(back.switch_key), "Tab")
   assert_true((back.speed_x - 3.25).abs() < 0.0001)
 }

@@ -69,6 +69,7 @@ async fn main {
       g_host.val = Some(a)
       g_status.set("点「连接」打开设备窗口")
       bind_settings_autosave()
+      bind_editor_stores()
       refresh_devices()
       sync_panel()
       let _ = a.timer(2000, fn() { auto_refresh_tick(a) })

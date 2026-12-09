@@ -1,6 +1,7 @@
 import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/string" @str,
+  "moonbitlang/core/math" @math,
   "moonbitlang/core/async" @async,
   "moonbitlang/core/async/socket" @socket,
   "moonbitlang/core/async/external_loop_integration",
@@ -10,6 +11,8 @@ import {
   "NoahLiu/native-gui/ui" @ui,
   "NoahLiu/native-gui/render" @render,
   "NoahLiu/native-gui/theme" @theme,
+  "NoahLiu/native-gui/icons" @icons,
+  "NoahLiu/native-gui/style" @style,
   "NoahLiu/native-gui/text" @text,
   "NoahLiu/native-gui/sys" @sys,
   "NoahLiu/native-gui/shell" @shell,

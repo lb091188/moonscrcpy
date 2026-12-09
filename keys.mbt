@@ -81,3 +81,119 @@ pub fn keysym_matches(name : String, ks : Int32) -> Bool {
   }
   ks == want
 }
+
+///|
+/// 平台 keysym → Qt 键名（keymap json 的 "Key_W" 形态）。
+/// 字母统一大写，未收录的键返回空串。
+pub fn keysym_to_qt(ks : Int32) -> String {
+  let mut c = ks
+  if c >= 97 && c <= 122 {
+    c = c - 32 // 小写转大写
+  }
+  if c >= 65 && c <= 90 {
+    let ch = c.to_char().unwrap_or('?')
+    return "Key_" + ch.to_string()
+  }
+  if c >= 48 && c <= 57 {
+    return "Key_" + c.to_char().unwrap_or('?').to_string()
+  }
+  match ks {
+    32 => "Key_Space"
+    65293 => "Key_Return"
+    65289 => "Key_Tab"
+    65307 => "Key_Escape"
+    65288 => "Key_Backspace"
+    65535 => "Key_Delete"
+    65361 => "Key_Left"
+    65362 => "Key_Up"
+    65363 => "Key_Right"
+    65364 => "Key_Down"
+    65505 | 65506 => "Key_Shift"
+    65507 | 65508 => "Key_Control"
+    65513 | 65514 => "Key_Alt"
+    _ => ""
+  }
+}
+
+///|
+/// 鼠标按钮号 → Qt 键名（1 左 / 2 中 / 3 右）。
+pub fn mouse_button_qt(button : Int32) -> String {
+  match button {
+    1 => "Mouse_Left"
+    2 => "Mouse_Middle"
+    3 => "Mouse_Right"
+    _ => ""
+  }
+}
+
+///|
+/// 键名是否匹配鼠标按钮。
+pub fn mouse_name_matches(name : String, button : Int32) -> Bool {
+  name == mouse_button_qt(button) && name != ""
+}
+
+///|
+/// 键名是否是鼠标按钮（不含键盘键）。
+pub fn mouse_name(name : String) -> Bool {
+  name == "Mouse_Left" || name == "Mouse_Middle" || name == "Mouse_Right"
+}
+
+///|
+/// 按键绑定的可读文本（表单与画面标签用）。
+pub fn keybind_text(b : KeyBind) -> String {
+  if b.mouse {
+    return match b.code {
+      1 => "鼠标左键"
+      2 => "鼠标中键"
+      3 => "鼠标右键"
+      _ => "鼠标\{b.code}"
+    }
+  }
+  let c = b.code
+  if c >= 97 && c <= 122 {
+    return (c - 32).to_char().unwrap_or('?').to_string()
+  }
+  if c >= 65 && c <= 90 {
+    return c.to_char().unwrap_or('?').to_string()
+  }
+  if c >= 48 && c <= 57 {
+    return c.to_char().unwrap_or('?').to_string()
+  }
+  match c {
+    32 => "空格"
+    65293 => "回车"
+    65289 => "Tab"
+    65307 => "Esc"
+    65288 => "退格"
+    65535 => "Delete"
+    65361 => "左"
+    65362 => "上"
+    65363 => "右"
+    65364 => "下"
+    65505 | 65506 => "Shift"
+    65507 | 65508 => "Ctrl"
+    65513 | 65514 => "Alt"
+    _ => "键\{c}"
+  }
+}
+
+///|
+/// 键盘 keysym 是否匹配（字母大小写都认）。
+pub fn KeyBind::matches(self : KeyBind, ks : Int32) -> Bool {
+  if self.mouse {
+    return false
+  }
+  if self.code >= 97 && self.code <= 122 {
+    return ks == self.code || ks == self.code - 32
+  }
+  if self.code >= 65 && self.code <= 90 {
+    return ks == self.code || ks == self.code + 32
+  }
+  ks == self.code
+}
+
+///|
+/// 鼠标按钮是否匹配。
+pub fn KeyBind::matches_mouse(self : KeyBind, button : Int32) -> Bool {
+  self.mouse && self.code == button
+}

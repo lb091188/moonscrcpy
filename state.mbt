@@ -21,8 +21,20 @@ pub let g_wins : Ref[Array[DevWin]] = Ref([])
 pub let g_map : Ref[KeyMap] = Ref(KeyMap::empty())
 
 ///|
-/// 编辑模式：指针用于拖锚点，不做触摸注入。
-pub let g_edit : Ref[Bool] = Ref(true)
+/// 编辑模式：指针用于拖锚点，不做触摸注入。默认关，打开时同时显示覆盖层。
+pub let g_edit : @base.Store[Bool] = @base.Store::new(false)
+
+///|
+/// 只显示映射覆盖层（不进入编辑）。默认关，设备窗默认只有投屏画面。
+pub let g_overlay : @base.Store[Bool] = @base.Store::new(false)
+
+///|
+/// 设备窗帮助卡片是否展开（点任意处收起）。
+pub let g_help : Ref[Bool] = Ref(false)
+
+///|
+/// 鼠标视角模式：开启后鼠标在画面上移动直接映射视角。
+pub let g_view_on : @base.Store[Bool] = @base.Store::new(false)
 
 ///|
 /// 映射是否处于生效态（switchKey 切换）。
